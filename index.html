@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Чек-лист наличия образцов</title>
-    <meta name="app-version" content="24">
+    <meta name="app-version" content="25">
     <style>
 /* ============ DESIGN TOKENS (VIZAVI CERAMICA) ============ */
 :root {
@@ -587,6 +587,11 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .receipts-box, .deficit-box, .logs-box, .modal-box { animation: popIn .18s ease; }
 .btn-primary:active, .btn-checklist:active, .btn-monitoring:active, .btn-deficit:active, #submitBtn:active { transform: scale(.97); }
 
+
+.competitor-row { display: flex; gap: 8px; align-items: stretch; }
+.competitor-row input { flex: 1; min-width: 0; }
+.btn-mini.active { background: var(--amber-100); border-color: var(--amber-600); color: var(--amber-600); }
+.new-competitor-hint { font-size: 12px; color: var(--amber-600); margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -749,8 +754,12 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
     <div class="mon-prev-block" id="monPreviousVisits" style="display:none;"></div>
 
     <label for="competitorName">Конкурент</label>
-    <input type="text" id="competitorName" placeholder="Начните вводить название…" autocomplete="off">
+    <div class="competitor-row">
+      <input type="text" id="competitorName" placeholder="Начните вводить название…" autocomplete="off">
+      <button type="button" id="newCompetitorBtn" class="btn-mini">+ Новый</button>
+    </div>
     <div id="competitorSuggestList" class="competitor-suggest-list"></div>
+    <div id="newCompetitorHint" class="new-competitor-hint" style="display:none;">Новый конкурент попадёт в отчёт с отметкой «Новый конкурент».</div>
 
     <label for="competitorStands">Кол-во стендов</label>
     <input type="number" id="competitorStands" min="0" step="1" placeholder="0">
@@ -2416,6 +2425,26 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 
         let sessionEntries = [];
         let allCompetitors = [];
+        let isNewCompetitor = false;
+        const newCompetitorBtn = document.getElementById('newCompetitorBtn');
+        const newCompetitorHint = document.getElementById('newCompetitorHint');
+
+        const COMPETITORS = [
+            'Absolut Gres','Alessandro Ceramic','Alma Ceramica','Altakera','Ametis','Arcadia Ceramica',
+            'Art Ceramic','Artkera','Atlas Concord','Axima','Azario','Azori','Bacon Home','Baldocer','Barana',
+            'Basconi Home','Belleza','Beryl Ceramica','Bris','Casati Ceramica','Ceradim','Ceramicom','Cersanit',
+            'Cifre','Colliseum','Creto','CSG Китай','Dako','Dogma','Duna','Emcer','Empero','Ennface','Estima',
+            'Eternal','Eurotile','Fondovale','Garcia Ceramica','Global Tile','Gracia Ceramica','Granitenia',
+            'Grasaro','Gravita','Gresse','Idalgo','Infinity','Itaca','Italon','ITC','Kerama Marazzi','Kerlife',
+            'Kerranova','Kutahya','Laparet','LB Ceramics','LCM','Luna Rossa','Maimoon','Meissen Ceramica',
+            'MG Ceramic','Neodom','NT Ceramic','NT Keramik','One Touch','Paradyz','Pamesa','Peronda',
+            'Prime Ceramica','Protiles','Realistic','Rey Ломов ИП','Royal Tile','Royce','Staro','STN Керамика',
+            'Steppe','Stellar','Tile of Spain','Top Ger','Usak','Usual seramik','Via Emilia Мастер дом','Vitra',
+            'Zerde','Авантаж','Алмаз Керамика ИП Ломов','Аркадия','Артцентр','Береза','Бонопарт','Видрепур',
+            'Грани керамика','Грация','Делакора','Дна','Инвэйс','Италия/Испания','Керамин','Керамир',
+            'Корунд Иран','Лапланера','Ласерта','Манзу','Монополи','Нью Тренд','Пиастрелла','Симполо','Тая',
+            'Фиеста Керамика','Эквип'
+        ];
 
         function escapeHtml(s) {
             return String(s).replace(/[&<>"']/g, c => ({
@@ -2476,15 +2505,17 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
             if (!competitorSuggestList) return;
             const q = (query || '').trim().toLowerCase();
 
+            if (isNewCompetitor) { competitorSuggestList.style.display = 'none'; return; }
+
             const prevMap = getPreviousCompetitorsForPoint();
 
             // Пустой запрос — показываем весь список (ограничиваем 20 позициями)
             // Непустой — фильтруем по подстроке, максимум 10
             let matches;
             if (q.length === 0) {
-                matches = allCompetitors.slice(0, 20);
+                matches = COMPETITORS.slice(0, 20);
             } else {
-                matches = allCompetitors.filter(c => c.toLowerCase().includes(q)).slice(0, 10);
+                matches = COMPETITORS.filter(c => c.toLowerCase().includes(q)).slice(0, 10);
             }
 
             if (matches.length === 0) {
@@ -2584,6 +2615,10 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
             monName.classList.remove('input-error');
             monStands.classList.remove('input-error');
             if (competitorSuggestList) competitorSuggestList.style.display = 'none';
+            isNewCompetitor = false;
+            if (newCompetitorBtn) { newCompetitorBtn.classList.remove('active'); newCompetitorBtn.textContent = '+ Новый'; }
+            if (newCompetitorHint) newCompetitorHint.style.display = 'none';
+            monName.placeholder = 'Начните вводить название…';
             sessionEntries = [];
             renderSessionList();
         }
@@ -2628,6 +2663,19 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
             });
         }
 
+        if (newCompetitorBtn) {
+            newCompetitorBtn.addEventListener('click', function() {
+                isNewCompetitor = !isNewCompetitor;
+                newCompetitorBtn.classList.toggle('active', isNewCompetitor);
+                newCompetitorBtn.textContent = isNewCompetitor ? '← Из списка' : '+ Новый';
+                if (newCompetitorHint) newCompetitorHint.style.display = isNewCompetitor ? 'block' : 'none';
+                monName.value = '';
+                monName.placeholder = isNewCompetitor ? 'Название нового конкурента…' : 'Начните вводить название…';
+                if (competitorSuggestList) competitorSuggestList.style.display = 'none';
+                monName.focus();
+            });
+        }
+
         monAddBtn.addEventListener('click', async () => {
             const comp    = monName.value.trim();
             const stands  = parseInt(monStands.value, 10);
@@ -2639,12 +2687,20 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
                 monName.focus();
                 return;
             }
+            if (!isNewCompetitor && !COMPETITORS.some(c => c.toLowerCase() === comp.toLowerCase())) {
+                monName.classList.add('input-error');
+                showToast('Выберите конкурента из списка или нажмите «+ Новый»', 'error');
+                monName.focus();
+                return;
+            }
             if (isNaN(stands) || stands < 0) {
                 monStands.classList.add('input-error');
                 showToast('Укажите корректное количество стендов', 'error');
                 monStands.focus();
                 return;
             }
+
+            const competitor = isNewCompetitor ? ('Новый конкурент: ' + comp) : comp;
 
             const pointName    = (document.getElementById('point_name')?.value || '').trim();
             const pointAddress = (document.getElementById('point_address')?.value || '').trim();
@@ -2654,7 +2710,7 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 
             const report = {
                 type: 'monitoring',
-                competitor: comp,
+                competitor: competitor,
                 standsCount: stands,
                 comment: comment,
                 pointName: pointName,
@@ -2681,7 +2737,7 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
                 pointName: pointName,
                 pointAddress: pointAddress,
                 pointCity: pointCity,
-                competitor: comp,
+                competitor: competitor,
                 standsCount: stands,
                 comment: comment,
                 id: newId,
