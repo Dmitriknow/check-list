@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Чек-лист наличия образцов</title>
-    <meta name="app-version" content="25">
+    <meta name="app-version" content="26">
     <style>
 /* ============ DESIGN TOKENS (VIZAVI CERAMICA) ============ */
 :root {
@@ -592,6 +592,10 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 .competitor-row input { flex: 1; min-width: 0; }
 .btn-mini.active { background: var(--amber-100); border-color: var(--amber-600); color: var(--amber-600); }
 .new-competitor-hint { font-size: 12px; color: var(--amber-600); margin-top: 4px; }
+#deficitCity { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: 14px; background: #fff; appearance: auto; }
+#deficitCity:focus { border-color: var(--petrol-400); outline: none; }
+#deficitCity.input-error { border-color: var(--error); }
+#deficitCity { margin-bottom: 14px; }
 </style>
 </head>
 <body>
@@ -783,6 +787,10 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
     <label for="deficitArticle">Товар / артикул</label>
     <input type="text" id="deficitArticle" placeholder="Начните вводить артикул…" autocomplete="off">
     <div class="deficit-article-suggest" id="deficitArticleSuggest"></div>
+    <label for="deficitCity">Склад</label>
+    <select id="deficitCity">
+      <option value="">Выберите склад…</option>
+    </select>
     <label for="deficitText">Описание ситуации</label>
     <textarea id="deficitText" rows="4" placeholder="Своими словами: какого товара не хватило и какую сделку потеряли…"></textarea>
     <div class="btn-row">
@@ -1428,6 +1436,7 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
 
     const STORAGE_KEY_DEFICIT_QUEUE = 'offline_deficit_queue';
     const DEFICIT_BACKEND_READY = true; // бэкенд умеет писать в лист «Дефицит»
+const WAREHOUSES = ["Самара","Москва","Казань","Воронеж"];
     function getDeficitQueue() {
         try { const d = localStorage.getItem(STORAGE_KEY_DEFICIT_QUEUE); return d ? JSON.parse(d) : []; } catch(e){ return []; }
     }
@@ -1464,6 +1473,15 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
         const deficitCancelBtn = document.getElementById('deficitCancelBtn');
         const deficitArticle = document.getElementById('deficitArticle');
         const deficitText = document.getElementById('deficitText');
+        const deficitCity = document.getElementById('deficitCity');
+        if (deficitCity && WAREHOUSES) {
+            WAREHOUSES.forEach(function(c) {
+                const opt = document.createElement('option');
+                opt.value = c;
+                opt.textContent = c;
+                deficitCity.appendChild(opt);
+            });
+        }
         function openDeficit() {
             deficitModal.classList.add('active');
             setTimeout(function() { if (deficitArticle) deficitArticle.focus(); }, 100);
@@ -1472,6 +1490,7 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
             deficitModal.classList.remove('active');
             if (deficitArticle) { deficitArticle.value = ''; deficitArticle.classList.remove('input-error'); }
             if (deficitText) { deficitText.value = ''; deficitText.classList.remove('input-error'); }
+            if (deficitCity) { deficitCity.value = ''; deficitCity.classList.remove('input-error'); }
         }
         if (deficitBtn && deficitModal) {
             deficitBtn.addEventListener('click', openDeficit);
@@ -1505,16 +1524,25 @@ input[type=number] { -moz-appearance: textfield; appearance: textfield; }
             document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && deficitModal.classList.contains('active')) closeDeficit(); });
             if (deficitOkBtn) deficitOkBtn.addEventListener('click', async function() {
                 const text = (deficitText.value || '').trim();
+                const city = deficitCity ? deficitCity.value : '';
                 if (!text) {
                     deficitText.classList.add('input-error');
                     showToast('Опишите ситуацию своими словами', 'error');
                     deficitText.focus();
                     return;
                 }
+                if (!city && deficitCity) {
+                    deficitCity.classList.add('input-error');
+                    showToast('Укажите склад', 'error');
+                    deficitCity.focus();
+                    return;
+                }
+                if (deficitCity) deficitCity.classList.remove('input-error');
                 const report = {
                     type: 'deficit',
                     article: (deficitArticle.value || '').trim(),
                     text: text,
+                    warehouse: city,
                     manager: ((document.getElementById('manager') || {}).value || '').trim(),
                     timestamp: new Date().toISOString(),
                     id: Date.now() + '_' + Math.random().toString(36).substr(2, 6)
